@@ -1,0 +1,5 @@
+export const TRANSFER_STATUS = {
+    PENDING: "PENDING",
+    SUCCESS: "SUCCESS",
+    FAILED: "FAILED"
+};

@@ -1,0 +1,34 @@
+{
+  "name": "digital-wallet",
+  "version": "1.0.0",
+  "description": "This is the repo where I will be documenting my journey of learning backend through projects; project I am building is a Digital Wallet focusing on data integrity, race conditions, security.",
+  "main": "server.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "nodemon -r dotenv/config server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Namanjs/Digital-Wallet-Backend.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/Namanjs/Digital-Wallet-Backend/issues"
+  },
+  "homepage": "https://github.com/Namanjs/Digital-Wallet-Backend#readme",
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.1.2",
+    "multer": "^2.0.2"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.11"
+  }
+}
