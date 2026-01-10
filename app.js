@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import { errorHandler } from "./src/middlewares/error.middleware.js";
+import cookieParser from "cookie-parser";
 
 const app = express();
 
@@ -18,7 +19,12 @@ app.use(cors({
     credentials: true, //Allows the browser to send cookies
 }));
 
+app.use(cookieParser())
+
 app.use(errorHandler);
 
+import userRouter from "./src/routes/user.routes.js";
+
+app.use("/api/v1/users", userRouter)
 
 export {app};

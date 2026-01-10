@@ -1,5 +1,5 @@
 import mongoose, {Schema} from "mongoose";
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
 const userSchema = new Schema({
@@ -39,25 +39,14 @@ const userSchema = new Schema({
     }
 })
 
-userSchema.pre("save", async function (next) {
-    if(!this.isModified("password")){
-        return next();
-    }
+userSchema.pre("save", async function () {
+    if(!this.isModified("password")) return;
 
-    const user = this;
-
-    bcrypt.hash(this.password, 10, function(err, hash){
-        if(err){
-            return next(err);
-        }
-
-        user.password = hash;
-        next();
-    })
+    this.password = await bcrypt.hash(this.password, 10)
 })
 
 userSchema.methods.isPasswordCorrect = async function (password) {
-    return await bcrypt.compare(password, this.password);
+    return await bcrypt.compare(password, this.password)
 }
 
 userSchema.methods.generateAccessToken = async function () {

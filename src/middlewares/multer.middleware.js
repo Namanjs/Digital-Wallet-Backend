@@ -13,5 +13,4 @@ const upload = multer({
     storage: storage,
 })
 
-console.log(storage)
 export {upload}
