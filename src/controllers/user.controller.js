@@ -14,7 +14,7 @@ const registerUser = asyncHandler(async (req, res) => {
     });
 
     if (isAnyFieldMissing) {
-        throw new ApiError(401, "Required fields are missing");
+        throw new ApiError(400, "All required fields are not provided");
     }
 
     const isDuplicate = await User.findOne({
@@ -22,7 +22,7 @@ const registerUser = asyncHandler(async (req, res) => {
     })
 
     if (isDuplicate) {
-        throw new ApiError(409, "User with same username or email already exist");
+        throw new ApiError(409, "User with this username or email already exists");
     }
 
     const avatarLocalPath = req.files?.avatar?.[0]?.path;
@@ -32,7 +32,7 @@ const registerUser = asyncHandler(async (req, res) => {
     if (avatarLocalPath) {
         avatar = await uploadToCloudinary(avatarLocalPath);
 
-        if (!avatar) {
+        if (!avatar?.url) {
             throw new ApiError(500, "Something went wrong while uploading the avatar file")
         }
     }
@@ -48,31 +48,31 @@ const registerUser = asyncHandler(async (req, res) => {
     const createdUser = await User.findById(user._id).select("-password -refreshToken")
 
     if (!createdUser) {
-        throw new ApiError(500, "Something went wrong while creating user")
+        throw new ApiError(500, "Something went wrong while registering the user");
     }
 
     return res.status(201).json(
-        new ApiResponse(201, createdUser, "User successfully created")
+        new ApiResponse(201, createdUser, "User registered successfully")
     )
-})
+});
 
 const loginUser = asyncHandler(async (req, res) => {
     const { username, email, password } = req.body;
 
     if ((!username && !email) || !password) {
-        throw new ApiError(401, "Login credentials are required")
+        throw new ApiError(400, "Username/email and password are required");
     }
 
     const user = await User.findOne({
         $or: [{ username }, { email }]
     })
 
-    if (!user) {
-        throw new ApiError(401, "User does not exist")
+    if (!user) { // User not found
+        throw new ApiError(404, "User not found");
     }
 
     const isPasswordValid = await user.isPasswordCorrect(password);
-
+    
     if (!isPasswordValid) {
         throw new ApiError(401, "Password is invalid")
     }
@@ -111,7 +111,7 @@ const loginUser = asyncHandler(async (req, res) => {
                 "User logged in Successfully"
             )
         )
-})
+});
 
 const logoutUser = asyncHandler(async (req, res) => {
     await User.findByIdAndUpdate(
@@ -136,13 +136,13 @@ const logoutUser = asyncHandler(async (req, res) => {
         .json(
             new ApiResponse(200, "User logged out")
         )
-})
+});
 
 const refreshAccessToken = asyncHandler(async (req, res) => {
     const incomingRefreshToken = req.cookies?.refreshToken || req.body?.refreshToken;
 
     if (!incomingRefreshToken) {
-        throw new ApiError(401, "Unauthorized request");
+        throw new ApiError(401, "Refresh token is missing");
     }
 
     try {
@@ -151,11 +151,11 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
         const user = await User.findById(decodedToken?._id);
 
         if (!user) {
-            throw new ApiError(401, "Invalid refresh token");
+            throw new ApiError(404, "User associated with refresh token not found");
         }
 
         if (incomingRefreshToken !== user.refreshToken) {
-            throw new ApiError(401, "Refresh token is expired or used");
+            throw new ApiError(401, "Refresh token has been revoked or is invalid");
         }
 
         const options = {
@@ -180,7 +180,7 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
                         accessToken: access_Token,
                         refreshToken: newRefreshToken 
                     },
-                    "Access token refreshed"
+                    "Access token refreshed successfully"
                 )
             );
             
@@ -189,9 +189,160 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
     }
 });
 
+const changeCurrentPassword = asyncHandler(async (req, res) => {
+  
+    const { oldPassword, newPassword } = req.body;
+
+    if (!oldPassword || !newPassword) {
+        throw new ApiError(400, "Old password and new password are required");
+    }
+
+    const user = await User.findById(req.user?._id);
+    
+    if(!user){
+        throw new ApiError(400, "User not logged in")
+    }
+
+    const isPasswordValid = await user.isPasswordCorrect(oldPassword);
+
+    if (!isPasswordValid) {
+        throw new ApiError(400, "Invalid old password");
+    }
+
+    user.password = newPassword; //not findByIdAndUpdate as it skips the mongoose middlewares(password hashing) storing a plain text password in the database
+    
+    await user.save(); // validateBeforeSave should be true to hash the new password
+
+    return res
+        .status(200)
+        .json(new ApiResponse(200, {}, "Password changed successfully"));
+});
+
+const getCurrentUser = asyncHandler(async (req, res) => {
+    const user = req.user;
+
+    return res.status(200).json(
+        new ApiResponse(200, user, "Current user details fetched successfully")
+    )
+});
+
+const updateAccountDetails = asyncHandler(async (req, res) => {
+
+    const {username, email, fullName} = req.body;
+
+    if(!username && !email && !fullName){
+        throw new ApiError(400, "No fields provided for update");
+    }
+
+    const user = req.user;
+
+    let updates = {};
+
+    if(username && username !== user.username){
+        const isDuplicateUsername = await User.findOne({username});
+
+        if(isDuplicateUsername && isDuplicateUsername._id.toString() !== user._id.toString()){
+            throw new ApiError(409, "Username already taken")
+        }
+
+        updates.username = username;
+    }
+
+    if(email && email !== user.email){
+        const isDuplicateEmail = await User.findOne({email});
+
+        if(isDuplicateEmail && isDuplicateEmail._id.toString() !== user._id.toString()){
+            throw new ApiError(409, "Email already taken")
+        }
+
+        updates.email = email;
+    }
+
+    if(fullName){
+        updates.fullName = fullName;
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(
+        user._id,
+        {
+            $set: updates //this will only make changes to the fields written in it an no other
+        },
+        {new: true}
+    ).select("-password -refreshToken")
+
+    if(!updatedUser){
+        throw new ApiError(500, "Something went wrong while updating account details");
+    }
+
+    return res.status(200).json(
+        new ApiResponse(200, updatedUser, "Account details updated successfully")
+    )
+});
+
+const updateUserAvatar = asyncHandler(async (req, res) => {
+    const avatarLocalPath = req.file?.path;
+
+    if(!avatarLocalPath){
+        throw new ApiError(400, "Avatar file not provided");
+    }
+
+    const avatar = await uploadToCloudinary(avatarLocalPath);
+    
+    if(!avatar.url){
+        throw new ApiError(500, "Error while uploading avatar")
+    }
+
+    const user = await User.findByIdAndUpdate(
+        req.user?._id,
+        {
+            $set: {
+                avatar: avatar.url
+            }
+        },
+        {new: true}
+    ).select("-password -refreshToken")
+
+    return res.status(200).json(
+        new ApiResponse(200, user, "User avatar updated successfully")
+    )
+})
+
+const searchUser = asyncHandler(async (req, res) => {
+    const { query } = req.query;
+
+    if (!query) {
+        throw new ApiError(400, "Search query is required");
+    }
+
+    const users = await User.find({
+        $or: [
+            { username: { $regex: query, $options: "i" } },
+            { email: { $regex: query, $options: "i" } },
+            { fullName: { $regex: query, $options: "i" } }
+        ],
+
+        _id: { $ne: req.user._id } 
+    }).select("-password -refreshToken -balance");
+
+    if (!users.length) {
+        throw new ApiError(404, "No users found matching your query");
+    }
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(200, users, "Users fetched successfully")
+        );
+});
+ 
 export {
     registerUser,
     loginUser,
     logoutUser,
-    refreshAccessToken
+    refreshAccessToken,
+    changeCurrentPassword,
+    getCurrentUser,
+    updateAccountDetails,
+    updateUserAvatar,
+    searchUser
 }

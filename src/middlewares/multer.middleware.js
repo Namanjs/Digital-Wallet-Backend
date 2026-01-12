@@ -11,6 +11,9 @@ const storage = multer.diskStorage({
 
 const upload = multer({
     storage: storage,
+    limits: {
+        fieldSize: 1024 * 1024 * 2 // 2MB standard size for avatar
+    }
 })
 
 export {upload}
