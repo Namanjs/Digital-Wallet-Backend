@@ -25,6 +25,10 @@ app.use(errorHandler);
 
 import userRouter from "./src/routes/user.routes.js";
 
-app.use("/api/v1/users", userRouter)
+app.use("/api/v1/users", userRouter);
+
+import transactionRouter from "./src/routes/transaction.routes.js";
+
+app.use("/api/v1/transaction", transactionRouter);
 
 export {app};

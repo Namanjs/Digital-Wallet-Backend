@@ -1,11 +1,10 @@
-import { Schema } from "mongoose";
-import { TRANSFER_STATUS } from "../utils/constants";
+import mongoose ,{ Schema } from "mongoose";
+import { TRANSFER_STATUS } from "../utils/constants.js";
 
 const transferSchema = new Schema({
     senderId: {
         type: Schema.Types.ObjectId,
         ref: "User",
-        required: true
     },
     receiverId: {
         type: Schema.Types.ObjectId,
@@ -21,6 +20,11 @@ const transferSchema = new Schema({
         type: String,
         enum: Object.values(TRANSFER_STATUS),
         default: TRANSFER_STATUS.PENDING
+    },
+    idempotencyKey: {
+        type: Number,
+        required: true,
+        unique: true
     }
 },{
     timestamps: {
