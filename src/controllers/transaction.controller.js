@@ -19,7 +19,10 @@ const depositMoney = asyncHandler(async (req, res) => {
     }
 
     const session = await mongoose.startSession();
-    session.startTransaction();
+    session.startTransaction({
+        readConcern: { level: "snapshot"}, // guarantees isolation
+        writeConcern: { w: "majority"} // guarantees durability 
+    });
 
     try {
         const transfer = await Transfer.create([{
@@ -33,7 +36,10 @@ const depositMoney = asyncHandler(async (req, res) => {
         const updatedUser = await User.findByIdAndUpdate(
             req.user._id,
             { 
-                $inc: { balance: amount } 
+                $inc: { 
+                    balance: amount,
+                    accountVersion: 1
+                } 
             },
             { 
                 new: true, 
@@ -75,7 +81,10 @@ const transferMoney = asyncHandler(async (req, res) => {
     }
 
     const session = await mongoose.startSession();
-    session.startTransaction();
+    session.startTransaction({
+        readConcern: { level: "snapshot"},
+        writeConcern: { w: "majority"}
+    });
 
     try {
         const sender = await User.findOne({
@@ -89,13 +98,13 @@ const transferMoney = asyncHandler(async (req, res) => {
 
         await User.findByIdAndUpdate(
             req.user._id,
-            { $inc: { balance: -amount } },
+            { $inc: { balance: -amount, accountVersion: 1 } },
             { session, new: true }
         );
 
         const receiver = await User.findByIdAndUpdate(
             receiverId,
-            { $inc: { balance: amount } },
+            { $inc: { balance: amount, accountVersion: 1 } },
             { session, new: true }
         );
 
@@ -130,7 +139,39 @@ const transferMoney = asyncHandler(async (req, res) => {
     }
 });
 
+const getTransactionHistory = asyncHandler(async (req, res) => {
+    const { page = 1, limit = 10 } = req.query;
+
+    const pageNumber = parseInt(page);
+    const limitNumber = parseInt(limit);
+    const skip = (pageNumber - 1) * limitNumber;
+
+    const transfers = await Transfer.find({
+        $or: [
+            { senderId: req.user._id },
+            { receiverId: req.user._id }
+        ]
+    })
+    .sort({ createdAt: -1 })  
+    .skip(skip)              
+    .limit(limitNumber)    
+    .populate("senderId", "username email")   
+    .populate("receiverId", "username email");
+
+    const totalCount = await Transfer.countDocuments({
+        $or: [
+            { senderId: req.user._id },
+            { receiverId: req.user._id }
+        ]
+    });
+
+    return res.status(200).json(
+        new ApiResponse(200, { transfers, totalCount, page: pageNumber }, "History fetched successfully")
+    );
+});
+
 export {
     depositMoney,
-    transferMoney
+    transferMoney,
+    getTransactionHistory
 }

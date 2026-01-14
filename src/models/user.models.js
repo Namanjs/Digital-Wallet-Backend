@@ -35,7 +35,12 @@ const userSchema = new Schema({
     balance: {
         type: Number,
         default: 0,
-        required: true
+        required: true,
+        min: [0, "Balance cannot be negative"],
+    },
+    accountVersion: {
+        type: Number,
+        default: 0
     }
 },{
     timestamps: {
