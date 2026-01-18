@@ -1,11 +1,14 @@
-version: '3.8'
 
 services:
   api:
     container_name: digital_wallet_backend
-    build: .
-    restart: always  # If the app crashes or server reboots, auto-restart it
+    # CHANGE 1: Point to the Backend folder to find the Dockerfile
+    build: ./Backend
+    
+    restart: always
     ports:
-      - "80:8000"    # Production Standard: Map port 80 (HTTP) to your App's 8000
+      - "80:8000"
+      
+    # CHANGE 2: Point to the .env file inside the Backend folder
     env_file:
-      - .env         # Load all variables from the .env file
+      - ./Backend/.env
