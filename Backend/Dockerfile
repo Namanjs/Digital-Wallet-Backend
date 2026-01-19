@@ -2,12 +2,19 @@ FROM node:18-alpine
 
 WORKDIR /app
 
+# 1. Copy package files first (for Layer Caching)
 COPY package*.json ./
 
+# 2. Install dependencies
 RUN npm install
 
-COPY . .
+# 3. Copy the rest of the code AND set ownership to 'node' user
+COPY --chown=node:node . .
 
-EXPOSE 3000
+# 4. Switch to the non-root user (Security Best Practice)
+USER node
+
+# 5. Expose the CORRECT port (Matches your .env)
+EXPOSE 8000
 
 CMD ["npm", "start"]
