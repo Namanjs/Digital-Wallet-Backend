@@ -1,14 +1,29 @@
+version: "3.8"
 
 services:
   api:
-    container_name: digital_wallet_backend
-    # CHANGE 1: Point to the Backend folder to find the Dockerfile
-    build: ./Backend
-    
-    restart: always
+    build: ./Backend # Look in Backend folder for Dockerfile, follow the instructions to build the image
     ports:
-      - "80:8000"
-      
-    # CHANGE 2: Point to the .env file inside the Backend folder
-    env_file:
-      - ./Backend/.env
+      - "8000:8000" # Left(8000) - Laptop; Right(8000) - Container
+    volumes:
+      - ./Backend:/app # Take the Backend folder and mount it on the container's /app
+      - /app/node_modules # Ignore the node_modules from folder(made for windows) use the one in container instead
+    environment:
+      - MONGODB_URI=${MONGODB_URI} # Pulls from laptop's .env
+      - REDIS_URI=redis://redis:6379
+      - PORT=8000
+      - ACCESS_TOKEN_SECRET=${ACCESS_TOKEN_SECRET}
+      - REFRESH_TOKEN_SECRET=${REFRESH_TOKEN_SECRET}
+      - ACCESS_TOKEN_EXPIRY=${ACCESS_TOKEN_EXPIRY}
+      - REFRESH_TOKEN_EXPIRY=${REFRESH_TOKEN_EXPIRY}
+      - CLOUD_NAME=${CLOUD_NAME}
+      - API_KEY=${API_KEY}
+      - API_SECRET=${API_SECRET}
+    command: npm run dev
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
