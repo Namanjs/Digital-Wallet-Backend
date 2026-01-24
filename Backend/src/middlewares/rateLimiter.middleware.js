@@ -27,7 +27,7 @@ export const rateLimiter = async (req, res, next) => {
     // 5. The Rules (Capacity: 10, Refill Rate: 1/sec)
     const capacity = 10;
     const refillRate = 1;
-    const now = Date.now(); // Current time in ms
+    const now = Math.floor(Date.now() / 1000); // Current time in ms
     const requested = 1;    // Cost of this request
 
     // 6. Call our custom Lua script
@@ -39,6 +39,10 @@ export const rateLimiter = async (req, res, next) => {
       now,
       requested
     );
+
+    console.log("REDIS RESPONSE:", result);
+
+    console.log(`Sending to Redis -> key: ${key}, Now: ${now}`)
 
     // Result comes back as [allowed, remaining]
     const allowed = result[0];

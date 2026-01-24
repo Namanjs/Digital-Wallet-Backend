@@ -1,4 +1,5 @@
 -- 1. Inputs (The Setup)local key = KEYS[1]                  -- "user:123"
+local key = KEYS[1]
 local capacity = tonumber(ARGV[1])   -- "Bucket Size" (e.g., 10)
 local rate = tonumber(ARGV[2])       -- "Refill Rate" (e.g., 1 token/sec)
 local now = tonumber(ARGV[3])        -- "Current Time"

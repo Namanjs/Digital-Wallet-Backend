@@ -23,11 +23,14 @@ app.use(cookieParser())
 
 app.use(errorHandler);
 
+app.use(rateLimiter);
+
 import userRouter from "./src/routes/user.routes.js";
 
 app.use("/api/v1/users", userRouter);
 
 import transactionRouter from "./src/routes/transaction.routes.js";
+import { rateLimiter } from "./src/middlewares/rateLimiter.middleware.js";
 
 app.use("/api/v1/transaction", transactionRouter);
 
