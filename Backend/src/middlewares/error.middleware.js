@@ -13,7 +13,7 @@ const errorHandler = (err, req, res, next) => { //error handlers are the expecti
     const response = {
         ...error,
         message: error.message,//message doesn't show up when we do (...error), we force it to show up
-        ...(process.env.NODE_ENV = "development" ? {stack: error.stack} : {})
+        ...(process.env.NODE_ENV === "development" ? {stack: error.stack} : {})
     };
 
     return res.status(error.statusCode).json(response);

@@ -33,4 +33,7 @@ const transferSchema = new Schema({
     }
 })
 
+transferSchema.index({ senderId: 1, createdAt: -1 });
+transferSchema.index({ receiverId: 1, createdAt: -1 });
+
 export const Transfer = mongoose.model("Transfer", transferSchema)

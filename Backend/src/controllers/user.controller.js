@@ -4,6 +4,8 @@ import { ApiResponse } from "../utils/ApiResponse.js";
 import { User } from "../models/user.models.js";
 import { uploadToCloudinary } from "../utils/cloudinary.js";
 import jwt from "jsonwebtoken";
+import { escapeRegex } from "../utils/helper.js";
+import { sanitizeFilter } from "mongoose";
 
 const registerUser = asyncHandler(async (req, res) => {
     const { username, email, fullName, password } = req.body;
@@ -314,11 +316,13 @@ const searchUser = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Search query is required");
     }
 
+    const sanitizedQuery = escapeRegex(query);
+
     const users = await User.find({
         $or: [
-            { username: { $regex: query, $options: "i" } },
-            { email: { $regex: query, $options: "i" } },
-            { fullName: { $regex: query, $options: "i" } }
+            { username: { $regex: sanitizedQuery, $options: "i" } },
+            { email: { $regex: sanitizedQuery, $options: "i" } },
+            { fullName: { $regex: sanitizedQuery, $options: "i" } }
         ],
 
         _id: { $ne: req.user._id } 
