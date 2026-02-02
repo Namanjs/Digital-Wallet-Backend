@@ -7,14 +7,15 @@ cloudinary.config({
     api_secret: process.env.API_SECRET
 })
 
-const uploadToCloudinary = async(localFilePath) => {
+const uploadToCloudinary = async(localFilePath, foldername = "digital_wallet") => {
     try {
         if(!localFilePath){
             return null;
         }
 
         const response = await cloudinary.uploader.upload(localFilePath, {
-            resource_type: "auto"
+            resource_type: "auto",
+            folder: foldername
         }); // upload is variable name like saveMyFile
 
         console.log("File is uploaded on cloudinary", response.url);

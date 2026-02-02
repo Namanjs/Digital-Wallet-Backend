@@ -20,5 +20,6 @@ ConnectDB()
         });
     })
     .catch((error) => {
-        console.log("MongoDB Connection Failed !!!", error); //Backup for db.js.
+        console.log("MongoDB db connection failed !!!", error);
+        process.exit(1);
     });

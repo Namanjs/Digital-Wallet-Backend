@@ -32,7 +32,7 @@ const registerUser = asyncHandler(async (req, res) => {
     let avatar;
 
     if (avatarLocalPath) {
-        avatar = await uploadToCloudinary(avatarLocalPath);
+        avatar = await uploadToCloudinary(avatarLocalPath, "digital_wallet");
 
         if (!avatar?.url) {
             throw new ApiError(500, "Something went wrong while uploading the avatar file")
@@ -288,7 +288,7 @@ const updateUserAvatar = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Avatar file not provided");
     }
 
-    const avatar = await uploadToCloudinary(avatarLocalPath);
+    const avatar = await uploadToCloudinary(avatarLocalPath, "digital_wallet");
     
     if(!avatar.url){
         throw new ApiError(500, "Error while uploading avatar")
