@@ -1,0 +1,12 @@
+version: "3.8"
+
+services:
+  api:
+    # This tells the container to use nodemon instead of standard node
+    command: npm run dev 
+    
+    volumes:
+      # Syncs your files so you don't have to rebuild after every code change
+      - .:/app 
+      # Keeps the Linux-built modules safe from your laptop's folder
+      - /app/node_modules

@@ -14,7 +14,8 @@ COPY --chown=node:node . .
 # 4. Switch to the non-root user (Security Best Practice)
 USER node
 
-# 5. Expose the CORRECT port (Matches your .env)
+# 5. Expose the CORRECT port (Matches your .env), its just note for self, the port actually open in docker-compose file
 EXPOSE 8000
 
-CMD ["npm", "start"]
+#Only one per docker file, order matters here, its like saying npm start(start npm will throw error cause it will try to find command start and give it the word npm)
+CMD ["npm", "start"] 

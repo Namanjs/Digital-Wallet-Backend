@@ -1,0 +1,21 @@
+version: "3.8"
+
+services:
+  api:
+    build: . # Docker file is in the same folder
+    ports:
+      - "8000:8000" # Left(8000) - Laptop; Right(8000) - Container
+    volumes:
+      - .:/app # Links the code to the /app folder updating the folder inside the container automatically without needing to rebuild eveytime a change is made
+      - /app/node_modules #Don't use the node_modules from the folder(might be for windows) use the one created by the container(linux based)
+    env_file:
+      - .env
+    environment:
+      - REDIS_URI=redis://redis:6379
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"

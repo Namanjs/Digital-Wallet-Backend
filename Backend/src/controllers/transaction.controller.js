@@ -21,7 +21,7 @@ const depositMoney = asyncHandler(async (req, res) => {
     const session = await mongoose.startSession();
     session.startTransaction({
         readConcern: { level: "snapshot"}, // guarantees isolation
-        writeConcern: { w: "majority"} // guarantees durability 
+        writeConcern: { w: "majority"} // guarantees durability, only works for cloud as it depends on more than 50% node storing that data(majority have 3 total nodes, 1 main and 2 secondary), if try to do this on local mongodb it will throw error
     });
 
     try {
@@ -155,10 +155,10 @@ const getTransactionHistory = asyncHandler(async (req, res) => {
     .sort({ createdAt: -1 })  
     .skip(skip)              
     .limit(limitNumber)    
-    .populate("senderId", "username email")   
+    .populate("senderId", "username email")   // instead of just showing some gibberish id we link it to the User document, the first argument is tells which filed contains the ID that needs to be looked up and the second argument is a security one, only calling the field we want instead of the whole document
     .populate("receiverId", "username email");
 
-    const totalCount = await Transfer.countDocuments({
+    const totalCount = await Transfer.countDocuments({ // we can't just use transfers.lenght cause then there is not point of skip and limit as there will forever be only 10 documents, countDocuments ignore skip & limit and give the exact number of documents
         $or: [
             { senderId: req.user._id },
             { receiverId: req.user._id }

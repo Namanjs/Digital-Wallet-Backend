@@ -5,7 +5,6 @@ import { User } from "../models/user.models.js";
 import { uploadToCloudinary } from "../utils/cloudinary.js";
 import jwt from "jsonwebtoken";
 import { escapeRegex } from "../utils/helper.js";
-import { sanitizeFilter } from "mongoose";
 
 const registerUser = asyncHandler(async (req, res) => {
     const { username, email, fullName, password } = req.body;
@@ -95,7 +94,7 @@ const loginUser = asyncHandler(async (req, res) => {
 
     const options = {
         httpOnly: true, //Frontend js cannot read this(for security)
-        secure: true // only over HTTPS
+        secure: process.env.NODE_ENV === "production" // only over HTTPS, postman ignore the mismatch between https and http and will capture the cookie regardless while browsers will reject the cookies
     }
 
     return res
@@ -245,7 +244,7 @@ const updateAccountDetails = asyncHandler(async (req, res) => {
 
         if(isDuplicateUsername && isDuplicateUsername._id.toString() !== user._id.toString()){
             throw new ApiError(409, "Username already taken")
-        }
+        }// redundancy cause of the inputs Naman, and naman in database
 
         updates.username = username;
     }
