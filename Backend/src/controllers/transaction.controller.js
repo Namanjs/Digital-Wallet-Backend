@@ -1,4 +1,4 @@
-import mongoose, { startSession } from "mongoose";
+import mongoose from "mongoose";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
@@ -20,8 +20,8 @@ const depositMoney = asyncHandler(async (req, res) => {
 
     const session = await mongoose.startSession();
     session.startTransaction({
-        readConcern: { level: "snapshot"}, // guarantees isolation
-        writeConcern: { w: "majority"} // guarantees durability, only works for cloud as it depends on more than 50% node storing that data(majority have 3 total nodes, 1 main and 2 secondary), if try to do this on local mongodb it will throw error
+        readConcern: { level: "snapshot" }, // guarantees isolation
+        writeConcern: { w: "majority" } // guarantees durability, only works for cloud as it depends on more than 50% node storing that data(majority have 3 total nodes, 1 main and 2 secondary), if try to do this on local mongodb it will throw error
     });
 
     try {
@@ -35,14 +35,14 @@ const depositMoney = asyncHandler(async (req, res) => {
 
         const updatedUser = await User.findByIdAndUpdate(
             req.user._id,
-            { 
-                $inc: { 
+            {
+                $inc: {
                     balance: amount,
                     accountVersion: 1
-                } 
+                }
             },
-            { 
-                new: true, 
+            {
+                new: true,
                 session // critical step
             }
         ).select("-password -refreshToken");
@@ -82,14 +82,14 @@ const transferMoney = asyncHandler(async (req, res) => {
 
     const session = await mongoose.startSession();
     session.startTransaction({
-        readConcern: { level: "snapshot"},
-        writeConcern: { w: "majority"}
+        readConcern: { level: "snapshot" },
+        writeConcern: { w: "majority" }
     });
 
     try {
         const sender = await User.findOne({
             _id: req.user._id,
-            balance: { $gte: amount } 
+            balance: { $gte: amount }
         }).session(session);
 
         if (!sender) {
@@ -116,7 +116,7 @@ const transferMoney = asyncHandler(async (req, res) => {
             senderId: req.user._id,
             receiverId: receiverId,
             amount: amount,
-            status: TRANSFER_STATUS.SUCCESS, 
+            status: TRANSFER_STATUS.SUCCESS,
             idempotencyKey: idempotencyKey
         }], { session });
 
@@ -128,11 +128,11 @@ const transferMoney = asyncHandler(async (req, res) => {
 
     } catch (error) {
         await session.abortTransaction();
-        
+
         if (error.code === 11000) {
             throw new ApiError(409, "This transaction has already been processed.");
         }
-        
+
         throw error;
     } finally {
         session.endSession();
@@ -152,11 +152,11 @@ const getTransactionHistory = asyncHandler(async (req, res) => {
             { receiverId: req.user._id }
         ]
     })
-    .sort({ createdAt: -1 })  
-    .skip(skip)              
-    .limit(limitNumber)    
-    .populate("senderId", "username email")   // instead of just showing some gibberish id we link it to the User document, the first argument is tells which filed contains the ID that needs to be looked up and the second argument is a security one, only calling the field we want instead of the whole document
-    .populate("receiverId", "username email");
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limitNumber)
+        .populate("senderId", "username email")   // instead of just showing some gibberish id we link it to the User document, the first argument is tells which filed contains the ID that needs to be looked up and the second argument is a security one, only calling the field we want instead of the whole document
+        .populate("receiverId", "username email");
 
     const totalCount = await Transfer.countDocuments({ // we can't just use transfers.lenght cause then there is not point of skip and limit as there will forever be only 10 documents, countDocuments ignore skip & limit and give the exact number of documents
         $or: [
@@ -170,8 +170,123 @@ const getTransactionHistory = asyncHandler(async (req, res) => {
     );
 });
 
+const getDashboardStats = asyncHandler(async (req, res) => {
+    const userId = req.user._id;
+
+    const stats = await Transfer.aggregate([
+        {
+            $match: {
+                $or: [
+                    { senderId: userId },
+                    { receiverId: userId }
+                ]
+            }
+        },
+        {
+            $facet: {
+                totalMoney: [ // finding the total amount of money, both ways : received and sent
+                    {
+                        $group: {
+                            _id: null,
+                            sent: { //sent
+                                $sum: {
+                                    $cond: {
+                                        if: { $eq: ["$senderId", userId] },
+                                        then: "$amount",
+                                        else: 0 // Syntax [ condition, true, false ]
+                                    }
+                                }
+                            },
+
+                            received: { // received
+                                $sum: {
+                                    $cond: [
+                                        { $eq: ["$receiverId", userId] }, "$amount", 0
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                ],
+
+                lastFiveTransactions: [ // last 5 transactions
+                    { $sort: { Created_At: -1 } },
+                    { $limit: 5 },
+                    {
+                        $lookup: {
+                            from: "users",
+                            localField: "senderId",
+                            foreignField: "_id",
+                            as: "sender"
+                        }
+                    },
+                    {
+                        $lookup: {
+                            from: "User",
+                            localField: "receiverId",
+                            foreignField: "_id",
+                            as: "receiver"
+                        }
+                    },
+
+                    { // curating the output
+                        $project: {
+                            amount: 1,
+                            status: 1,
+                            Created_At: 1,
+                            senderId: 1,
+                            type: { // checking whether the user sent or received
+                                $cond: {
+                                    if: { $eq: ["$senderId", userId] },
+                                    then: "Debit",
+                                    else: "Credit"
+                                }
+                            },
+
+                            otherParty: {
+                                $cond: {
+                                    if: { $eq: ["$senderId", userId] },
+                                    then: { $first: "$receiver" }, //$first grabs the very first element of the array returned by lookup
+                                    else: { $first: "$sender" }
+                                }
+                            }
+                        }
+                    },
+
+                    {
+                        $project: {
+                            "otherParty.password": 0,
+                            "otherParty.refreshToken": 0,
+                            "otherParty.balance": 0
+                        }
+                    }
+                ]
+            }
+        }
+    ]);
+
+    const result = stats[0];
+
+    const totalSent = result.totalMoney[0]?.sent || 0;
+    const totalReceived = result.totalMoney[0]?.received || 0;
+
+    return res.status(200).json(
+        new ApiResponse(
+            200,
+            {
+                totalSent,
+                totalReceived,
+                currentBalance: req.user.balance,
+                recentTransaction: result.lastFiveTransactions
+            },
+            "Dashboard stats fetched successfully"
+        )
+    );
+});
+
 export {
     depositMoney,
     transferMoney,
-    getTransactionHistory
+    getTransactionHistory,
+    getDashboardStats
 }
