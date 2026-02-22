@@ -11,6 +11,6 @@ router.route("/transfer").post(verifyJWT, transferMoney);
 
 router.route("/history").get(verifyJWT, getTransactionHistory);
 
-router.route("/history").get(verifyJWT, getDashboardStats);
+router.route("/dashboard").get(verifyJWT, getDashboardStats);
 
 export default router;

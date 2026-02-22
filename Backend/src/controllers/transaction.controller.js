@@ -257,7 +257,11 @@ const getDashboardStats = asyncHandler(async (req, res) => {
                         $project: {
                             "otherParty.password": 0,
                             "otherParty.refreshToken": 0,
-                            "otherParty.balance": 0
+                            "otherParty.balance": 0,
+                            "otherParty.accountVersion": 0,
+                            "otherParty.Created_At": 0,
+                            "otherParty.Updated_At": 0,
+                            "otherParty.__v": 0
                         }
                     }
                 ]
