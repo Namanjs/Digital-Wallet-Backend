@@ -26,5 +26,9 @@ redisClient.on("error", (err) => {
     console.error("Redis Connection Error:", err);
 });
 
+export const disconnectRedis = async () => {
+    await redisClient.quit();
+}
+
 // 4. Export it so other files (like the middleware) can use it
 export default redisClient;

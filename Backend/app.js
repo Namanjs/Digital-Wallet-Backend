@@ -36,6 +36,10 @@ import currecyRouter from "./src/routes/currency.routes.js"
 
 app.use("/api/v1/currency", currecyRouter);
 
+app.get("/api/v1/healthcheck", (req, res) => {
+    res.status(200).json({ success: true, message: "OK" });
+});
+
 app.use(errorHandler);
 
 export {app};
