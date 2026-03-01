@@ -1,0 +1,115 @@
+# This file documents routes related to transactions
+paths:
+  /api/v1/transaction/depositMoney:
+    post:
+      summary: Deposit money into user's account
+      tags: [Transactions]
+      description: Allows a logged-in user to deposit funds. Requires authentication.
+      security:
+        - bearerAuth: [] # <-- THIS IS THE "LOCK"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - money
+                - idempotencyKey
+              properties:
+                money:
+                  type: number
+                  example: 500
+                  description: Amount of money to deposit
+                idempotencyKey:
+                  type: number
+                  example: 12345
+                  description: Unique key to prevent double deposits (Idempotency)
+      responses:
+        200:
+          description: Deposit successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  statusCode: { type: number, example: 200 }
+                  data: { type: object } # Detailed response depends on User model
+                  message: { type: string, example: "Deposit successful" }
+                  success: { type: boolean, example: true }
+        401:
+          description: Unauthorized - Missing or invalid token
+        400:
+          description: Invalid amount or missing idempotencyKey
+        409:
+          description: Transaction already processed (Idempotency error)
+
+  /api/v1/transaction/transfer:
+    post:
+      summary: Transfer money to another user
+      tags: [Transactions]
+      security:
+        - bearerAuth: [] # The Lock
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - money
+                - receiverId
+                - idempotencyKey
+              properties:
+                money:
+                  type: number
+                  example: 200
+                receiverId:
+                  type: string
+                  description: The MongoDB _id of the person receiving money
+                  example: "65d1f2b3c4d5e6f7a8b9c0d1"
+                idempotencyKey:
+                  type: number
+                  example: 998877
+      responses:
+        200:
+          description: Transfer successful
+        400:
+          description: Insufficient balance or invalid receiverId
+        401:
+          description: Unauthorized - Missing token
+        409:
+          description: Duplicate transaction (Idempotency)
+
+  /api/v1/transaction/dashboard:
+    get:
+      summary: Get user financial overview
+      tags: [Transactions]
+      security:
+        - bearerAuth: [] # Requires login
+      responses:
+        200:
+          description: Dashboard data fetched successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  statusCode: { type: number, example: 200 }
+                  data:
+                    type: object
+                    properties:
+                      totalSent: { type: number, example: 500 }
+                      totalReceived: { type: number, example: 1000 }
+                      currentBalance: { type: number, example: 500 }
+                      recentTransactions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            amount: { type: number }
+                            status: { type: string }
+                            type: { type: string, example: "DEBIT" }
+                            otherParty: { type: object }
+                  message: { type: string, example: "Dashboard stats fetched successfully" }
+                  success: { type: boolean, example: true }

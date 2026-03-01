@@ -6,7 +6,7 @@ WORKDIR /app
 COPY package*.json ./
 
 # 2. Install dependencies
-RUN npm install
+RUN npm ci --omit=dev
 
 # 3. Copy the rest of the code AND set ownership to 'node' user
 COPY --chown=node:node . .

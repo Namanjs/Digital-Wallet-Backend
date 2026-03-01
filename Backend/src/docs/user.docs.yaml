@@ -1,0 +1,71 @@
+components:
+  schemas:
+    User:
+      type: object
+      required:
+        - username
+        - email
+        - password
+      properties:
+        username:
+          type: string
+          example: "naman_dev"
+        email:
+          type: string
+          example: "naman@example.com"
+        password:     
+          type: string
+          format: password # This makes the UI hide the characters with dots
+        fullName:
+          type: string
+          example: "Naman Sharma"
+        avatar:
+          type: string
+          format: binary
+
+    LoginRequest:
+      type: object
+      required:
+        - password
+      properties:
+        username:
+          type: string
+          example: "naman_dev"
+        email:
+          type: string
+          example: "naman@example.com"
+        password:
+          type: string
+          format: password
+          example: "password123"
+
+paths:
+  /api/v1/users/registerUser:
+    post:
+      summary: Register a new user
+      tags: [Users]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/User" # The Shortcut
+      responses:
+        201:
+          description: User registered successfully
+        409:
+          description: User already exists
+
+  /api/v1/users/login:
+    post:
+      summary: User Login
+      tags: [Users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest' # THE NEW SHORTCUT
+      responses:
+        200:
+          description: Login successful
