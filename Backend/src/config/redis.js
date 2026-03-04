@@ -2,12 +2,18 @@ import Redis from "ioredis";
 
 const redisUri = process.env.REDIS_URI || "redis://localhost:6379";
 
+// Check if we are using an Upstash/Cloud URI
+const isCloud = redisUri.includes("upstash") || redisUri.startsWith("rediss://");
+
 const redisClient = new Redis(redisUri, {
+    // These specific settings stop Upstash from dropping the connection
+    family: 4, // Force IPv4
+    tls: isCloud ? { rejectUnauthorized: false } : undefined,
+    // Disable offline queueing so requests don't hang if Redis restarts
+    enableOfflineQueue: false,
     maxRetriesPerRequest: null,
-    // THE FIX: If the URL is secure (rediss://), enable TLS. Otherwise, don't.
-    tls: redisUri.startsWith("rediss://") ? { rejectUnauthorized: false } : undefined,
     retryStrategy: (times) => {
-        const delay = Math.min(times * 50, 2000);
+        const delay = Math.min(times * 100, 3000);
         return delay;
     }
 });
@@ -17,11 +23,11 @@ redisClient.on("connect", () => {
 });
 
 redisClient.on("error", (err) => {
-    console.error("Redis Connection Error:", err.message || err);
+    console.error("Redis Connection Error:", err.message);
 });
 
 export const disconnectRedis = async () => {
     await redisClient.quit();
-}
+};
 
 export default redisClient;
