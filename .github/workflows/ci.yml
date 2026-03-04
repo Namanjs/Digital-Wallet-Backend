@@ -27,6 +27,7 @@ jobs:
         with:
           node-version: "18"
           cache: "npm"
+          cache-dependency-path: Backend/package-lock.json # <--- ADD THIS LINE
 
       # 3. Start our Fake Factory (Test DBs) using the exact same file you made!
       - name: Start Test Infrastructure (Mongo & Redis)
