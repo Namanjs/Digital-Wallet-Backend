@@ -1,14 +1,12 @@
-import dotenv from "dotenv";
+import "dotenv/config";
 import { ConnectDB } from "./src/config/db.js";
-import { app } from './app.js'
-
-dotenv.config({
-    path: "./.env"
-});
+import { app } from "./app.js";
+import { Transfer } from "./src/models/transfer.model.js";
 
 const PORT = process.env.PORT || 8000;
 
 ConnectDB()
+    .then(() => Transfer.init())
     .then(() => {
         app.on("error", (error) => {
             console.error("EXPRESS APP ERROR: ", error);

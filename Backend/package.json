@@ -4,7 +4,7 @@
   "description": "This is the repo where I will be documenting my journey of learning backend through projects; project I am building is a Digital Wallet focusing on data integrity, race conditions, security.",
   "main": "server.js",
   "scripts": {
-    "test": "cross-env NODE_OPTIONS='-r dotenv/config --experimental-vm-modules' NODE_ENV=test jest",
+    "test": "cross-env NODE_OPTIONS='--experimental-vm-modules' NODE_ENV=test jest",
     "dev": "nodemon -r dotenv/config server.js",
     "start": "node server.js"
   },

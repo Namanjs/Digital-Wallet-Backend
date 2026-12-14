@@ -23,8 +23,7 @@ const transferSchema = new Schema({
     },
     idempotencyKey: {
         type: Number,
-        required: true,
-        unique: true
+        required: true
     }
 },{
     timestamps: {
@@ -33,6 +32,7 @@ const transferSchema = new Schema({
     }
 })
 
+transferSchema.index({ senderId: 1, idempotencyKey: 1 }, { unique: true });
 transferSchema.index({ senderId: 1, Created_At: -1 });
 transferSchema.index({ receiverId: 1, Updated_At: -1 });
 

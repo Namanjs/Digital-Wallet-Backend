@@ -7,136 +7,60 @@ import { Transfer } from "../models/transfer.model.js";
 import { TRANSFER_STATUS } from "../utils/constants.js";
 
 
-const depositMoney = asyncHandler(async (req, res) => {
-    const { money, idempotencyKey } = req.body;
-    const amount = Number(money);
-
-    if (!idempotencyKey) {
-        throw new ApiError(400, "Idempotency Key required");
+async function recordTransaction(user, body, receiverId) {
+    const amount = Number(body.money);
+    const { idempotencyKey } = body;
+    if (!idempotencyKey || !Number.isSafeInteger(Number(idempotencyKey))) {
+        throw new ApiError(400, "A numeric idempotency key is required");
     }
-    if (!amount || amount <= 0) {
-        throw new ApiError(400, "Invalid amount");
-    }
+    if (!Number.isFinite(amount) || amount < 1) throw new ApiError(400, "Invalid amount");
 
-    const session = await mongoose.startSession();
-    session.startTransaction({
-        readConcern: { level: "snapshot" }, // guarantees isolation
-        writeConcern: { w: "majority" } // guarantees durability, only works for cloud as it depends on more than 50% node storing that data(majority have 3 total nodes, 1 main and 2 secondary), if try to do this on local mongodb it will throw error
-    });
-
+    const deposit = receiverId === undefined;
     try {
-        const transfer = await Transfer.create([{
-            senderId: req.user._id, // Self-deposit 
-            receiverId: req.user._id,
-            amount: amount,
-            status: TRANSFER_STATUS.SUCCESS,
-            idempotencyKey: idempotencyKey
-        }], { session });
+        return await mongoose.connection.transaction(async (session) => {
+            await Transfer.create([{
+                senderId: user._id,
+                receiverId: deposit ? user._id : receiverId,
+                amount, idempotencyKey, status: TRANSFER_STATUS.SUCCESS
+            }], { session });
 
-        const updatedUser = await User.findByIdAndUpdate(
-            req.user._id,
-            {
-                $inc: {
-                    balance: amount,
-                    accountVersion: 1
-                }
-            },
-            {
-                new: true,
-                session // critical step
-            }
-        ).select("-password -refreshToken");
+            const filter = { _id: user._id };
+            if (!deposit) filter.balance = { $gte: amount };
+            const sender = await User.findOneAndUpdate(
+                filter,
+                { $inc: { balance: deposit ? amount : -amount, accountVersion: 1 } },
+                { session, returnDocument: 'after' }
+            ).select("-password -refreshToken");
+            if (!sender) throw new ApiError(400, "Insufficient balance or invalid account");
+            if (deposit) return sender;
 
-        await session.commitTransaction();
-
-        return res.status(200).json(
-            new ApiResponse(200, updatedUser, "Deposit successful")
-        );
-
+            const receiver = await User.findByIdAndUpdate(
+                receiverId,
+                { $inc: { balance: amount, accountVersion: 1 } },
+                { session }
+            );
+            if (!receiver) throw new ApiError(404, "Receiver account not found");
+            return { senderBalance: sender.balance };
+        }, { readConcern: { level: "snapshot" }, writeConcern: { w: "majority" } });
     } catch (error) {
-        await session.abortTransaction();
-
         if (error.code === 11000) {
             throw new ApiError(409, "This transaction has already been processed.");
         }
-
         throw error;
-    } finally {
-        session.endSession();
     }
+}
+
+const depositMoney = asyncHandler(async (req, res) => {
+    const user = await recordTransaction(req.user, req.body);
+    return res.status(200).json(new ApiResponse(200, user, "Deposit successful"));
 });
 
 const transferMoney = asyncHandler(async (req, res) => {
-    const { money, receiverId, idempotencyKey } = req.body;
-    const amount = Number(money);
-
-    if (!idempotencyKey) throw new ApiError(400, "Idempotency Key required");
-
-    if (!amount || amount <= 0) throw new ApiError(400, "Invalid amount");
-
-    if (!receiverId) throw new ApiError(400, "Receiver ID required");
-
-    if (req.user._id.toString() === receiverId) {
-        throw new ApiError(400, "Cannot transfer money to self");
-    }
-
-    const session = await mongoose.startSession();
-    session.startTransaction({
-        readConcern: { level: "snapshot" },
-        writeConcern: { w: "majority" }
-    });
-
-    try {
-        const sender = await User.findOne({
-            _id: req.user._id,
-            balance: { $gte: amount }
-        }).session(session);
-
-        if (!sender) {
-            throw new ApiError(400, "Insufficient balance or invalid account");
-        }
-
-        await User.findByIdAndUpdate(
-            req.user._id,
-            { $inc: { balance: -amount, accountVersion: 1 } },
-            { session, new: true }
-        );
-
-        const receiver = await User.findByIdAndUpdate(
-            receiverId,
-            { $inc: { balance: amount, accountVersion: 1 } },
-            { session, new: true }
-        );
-
-        if (!receiver) {
-            throw new ApiError(404, "Receiver account not found");
-        }
-
-        await Transfer.create([{
-            senderId: req.user._id,
-            receiverId: receiverId,
-            amount: amount,
-            status: TRANSFER_STATUS.SUCCESS,
-            idempotencyKey: idempotencyKey
-        }], { session });
-
-        await session.commitTransaction();
-
-        return res.status(200).json(
-            new ApiResponse(200, { senderBalance: sender.balance - amount }, "Transfer successful")
-        );// here sender is the snapshot of the old state where the amount was not updated thus, we have to manually deduct the amount from it
-
-    } catch (error) {
-        await session.abortTransaction();
-
-        if (error.code === 11000) {
-            throw new ApiError(409, "This transaction has already been processed.");
-        }
-
-        throw error;
-    } finally {
-        session.endSession();
-    }
+    const { receiverId } = req.body;
+    if (!mongoose.isObjectIdOrHexString(receiverId)) throw new ApiError(400, "Invalid receiver ID");
+    if (req.user._id.equals(receiverId)) throw new ApiError(400, "Cannot transfer money to self");
+    const result = await recordTransaction(req.user, req.body, receiverId);
+    return res.status(200).json(new ApiResponse(200, result, "Transfer successful"));
 });
 
 const getTransactionHistory = asyncHandler(async (req, res) => {
@@ -152,7 +76,7 @@ const getTransactionHistory = asyncHandler(async (req, res) => {
             { receiverId: req.user._id }
         ]
     })
-        .sort({ createdAt: -1 })
+        .sort({ Created_At: -1, _id: -1 })
         .skip(skip)
         .limit(limitNumber)
         .populate("senderId", "username email")   // instead of just showing some gibberish id we link it to the User document, the first argument is tells which filed contains the ID that needs to be looked up and the second argument is a security one, only calling the field we want instead of the whole document
@@ -173,9 +97,12 @@ const getTransactionHistory = asyncHandler(async (req, res) => {
 const getDashboardStats = asyncHandler(async (req, res) => {
     const userId = req.user._id;
 
+    // A deposit has the same sender and receiver and counts only as a credit.
+    const isDebit = { $ne: ["$receiverId", userId] };
     const stats = await Transfer.aggregate([
         {
             $match: {
+                status: TRANSFER_STATUS.SUCCESS,
                 $or: [
                     { senderId: userId },
                     { receiverId: userId }
@@ -191,7 +118,7 @@ const getDashboardStats = asyncHandler(async (req, res) => {
                             sent: { //sent
                                 $sum: {
                                     $cond: {
-                                        if: { $eq: ["$senderId", userId] },
+                                        if: isDebit,
                                         then: "$amount",
                                         else: 0 // Syntax [ condition, true, false ]
                                     }
@@ -210,7 +137,7 @@ const getDashboardStats = asyncHandler(async (req, res) => {
                 ],
 
                 lastFiveTransactions: [ // last 5 transactions
-                    { $sort: { Created_At: -1 } },
+                    { $sort: { Created_At: -1, _id: -1 } },
                     { $limit: 5 },
                     {
                         $lookup: {
@@ -222,7 +149,7 @@ const getDashboardStats = asyncHandler(async (req, res) => {
                     },
                     {
                         $lookup: {
-                            from: "User",
+                            from: "users",
                             localField: "receiverId",
                             foreignField: "_id",
                             as: "receiver"
@@ -237,7 +164,7 @@ const getDashboardStats = asyncHandler(async (req, res) => {
                             senderId: 1,
                             type: { // checking whether the user sent or received
                                 $cond: {
-                                    if: { $eq: ["$senderId", userId] },
+                                    if: isDebit,
                                     then: "Debit",
                                     else: "Credit"
                                 }
@@ -245,7 +172,7 @@ const getDashboardStats = asyncHandler(async (req, res) => {
 
                             otherParty: {
                                 $cond: {
-                                    if: { $eq: ["$senderId", userId] },
+                                    if: isDebit,
                                     then: { $first: "$receiver" }, //$first grabs the very first element of the array returned by lookup
                                     else: { $first: "$sender" }
                                 }

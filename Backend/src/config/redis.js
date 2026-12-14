@@ -6,6 +6,7 @@ const redisUri = process.env.REDIS_URI || "redis://localhost:6379";
 const isCloud = redisUri.includes("upstash") || redisUri.startsWith("rediss://");
 
 const redisClient = new Redis(redisUri, {
+    keyPrefix: process.env.NODE_ENV === "test" ? process.env.TEST_RATE_PREFIX + ":" : "",
     // These specific settings stop Upstash from dropping the connection
     family: 4, // Force IPv4
     tls: isCloud ? { rejectUnauthorized: false } : undefined,
